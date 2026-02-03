@@ -22,6 +22,11 @@ POST /api/webhook/payment
 
 ## Требования
 
+### Вариант 1: Docker
+- Docker
+- Docker Compose
+
+### Вариант 2: Локальная установка
 - PHP 8.2+
 - Composer
 - Расширение SQLite для PHP (`extension=pdo_sqlite` и `extension=sqlite3` в php.ini)
@@ -29,6 +34,19 @@ POST /api/webhook/payment
 ---
 
 ## Запуск
+
+### С Docker (рекомендуется)
+
+**Запуск одной командой:**
+```bash
+docker-compose up
+```
+- **Laravel:** http://localhost:8000
+- **Webhook-сервер:** http://localhost:8080 (нажать "Отправить" для отправки webhook)
+
+---
+
+### Без Docker (локальная установка)
 
 ```bash
 composer install

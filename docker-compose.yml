@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: laravel-webhook-app
+    restart: unless-stopped
+    working_dir: /var/www
+    volumes:
+      - ./:/var/www
+    ports:
+      - "8000:8000"
+    environment:
+      - APP_ENV=local
+      - APP_DEBUG=true
+      - APP_KEY=base64:IfAp0HXHDK8gm8IZIsmBrChsMSKHiP59Z8B/qvaI3tQ=
+    networks:
+      - webhook-network
+    command: >
+      sh -c "
+      composer install --no-interaction &&
+      touch database/database.sqlite &&
+      chmod 666 database/database.sqlite &&
+      php artisan migrate --force &&
+      php artisan serve --host=0.0.0.0 --port=8000
+      "
+
+  webhook-server:
+    image: php:8.2-cli
+    container_name: webhook-server
+    restart: unless-stopped
+    working_dir: /app
+    volumes:
+      - ./webhook-server:/app
+    ports:
+      - "8080:8080"
+    networks:
+      - webhook-network
+    command: php -S 0.0.0.0:8080 server.php
+
+networks:
+  webhook-network:
+    driver: bridge
