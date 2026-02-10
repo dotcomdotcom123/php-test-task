@@ -86,11 +86,20 @@ if ($method === 'POST' && $uri === '/send') {
     $paymentData = generatePaymentData($requestNumber);
     $result = sendWebhook($targetUrl, $paymentData);
     
-    echo json_encode([
+    $responseData = [
         'success' => $result['http_code'] >= 200 && $result['http_code'] < 300,
         'webhook_data' => $paymentData,
-        'response' => $result,
-    ], JSON_UNESCAPED_UNICODE);
+        'response' => [
+            'http_code' => $result['http_code'],
+            'error' => $result['error'],
+        ],
+    ];
+    $json = json_encode($responseData, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    if ($json === false) {
+        echo json_encode(['success' => false, 'error' => 'JSON encode error: ' . json_last_error_msg()]);
+    } else {
+        echo $json;
+    }
     exit;
 }
 
@@ -148,29 +157,43 @@ $nextIsError = (($counter + 1) % 2 === 0);
         async function sendWebhook() {
             const btn = document.getElementById('sendBtn');
             btn.disabled = true;
-            
-            const formData = new FormData();
-            formData.append('target_url', document.getElementById('targetUrl').value);
-            
-            const response = await fetch('/send', { method: 'POST', body: formData });
-            const data = await response.json();
-            
-            counter++;
-            document.getElementById('counter').textContent = counter;
-            
-            const nextIsError = ((counter + 1) % 2 === 0);
-            const nextStatus = document.getElementById('nextStatus');
-            nextStatus.textContent = nextIsError ? 'FAILED' : 'SUCCESS';
-            nextStatus.className = 'status ' + (nextIsError ? 'error' : 'success');
-            
-            const log = document.getElementById('log');
-            const isSuccess = data.webhook_data?.status === 'success';
-            const line = document.createElement('div');
-            line.className = isSuccess ? 'success' : 'error';
-            line.textContent = `[${new Date().toLocaleTimeString()}] ${data.webhook_data?.payment_id} | ${isSuccess ? 'SUCCESS' : 'FAILED'} | ${data.webhook_data?.amount?.toFixed(2)} ${data.webhook_data?.currency} | HTTP ${data.response?.http_code}`;
-            log.insertBefore(line, log.firstChild);
-            
-            btn.disabled = false;
+
+            try {
+                const formData = new FormData();
+                formData.append('target_url', document.getElementById('targetUrl').value);
+
+                const response = await fetch('/send', { method: 'POST', body: formData });
+                const text = await response.text();
+                let data;
+                try {
+                    data = JSON.parse(text);
+                } catch (e) {
+                    throw new Error('Invalid JSON response: ' + text.substring(0, 200));
+                }
+
+                counter++;
+                document.getElementById('counter').textContent = counter;
+
+                const nextIsError = ((counter + 1) % 2 === 0);
+                const nextStatus = document.getElementById('nextStatus');
+                nextStatus.textContent = nextIsError ? 'FAILED' : 'SUCCESS';
+                nextStatus.className = 'status ' + (nextIsError ? 'error' : 'success');
+
+                const log = document.getElementById('log');
+                const isSuccess = data.webhook_data?.status === 'success';
+                const line = document.createElement('div');
+                line.className = isSuccess ? 'success' : 'error';
+                line.textContent = `[${new Date().toLocaleTimeString()}] ${data.webhook_data?.payment_id} | ${isSuccess ? 'SUCCESS' : 'FAILED'} | ${data.webhook_data?.amount?.toFixed(2)} ${data.webhook_data?.currency} | HTTP ${data.response?.http_code}`;
+                log.insertBefore(line, log.firstChild);
+            } catch (err) {
+                const log = document.getElementById('log');
+                const line = document.createElement('div');
+                line.className = 'error';
+                line.textContent = `[${new Date().toLocaleTimeString()}] Error: ${err.message}`;
+                log.insertBefore(line, log.firstChild);
+            } finally {
+                btn.disabled = false;
+            }
         }
         
         async function resetCounter() {
